@@ -63,8 +63,30 @@ func (sw *SlidingWindow) Allow(clientID string) models.RateLimitResult {
 		}
 	}
 
-	// Denied — estimate retry after as time until enough previous weight slides out
-	retryAfter := sw.windowSize - now.Sub(sw.windowStart)
+	// Denied — estimate when the weighted count will drop below the limit.
+	// weight = prevCounter*(1-fraction) + currCounter
+	// We need: prevCounter*(1-f) + currCounter < maxRequests
+	// Solving for f: f > 1 - (maxRequests - currCounter) / prevCounter
+	// Then retryAfter = f*windowSize - elapsed_in_current_window
+	excess := weight + 1 - float64(sw.maxRequests)
+	elapsedInWindow := now.Sub(sw.windowStart)
+
+	var retryAfter time.Duration
+	if sw.prevCounter > 0 && excess <= float64(sw.prevCounter) {
+		// Previous window's weight is still contributing; calculate when enough decays
+		neededFraction := (float64(sw.prevCounter) - float64(sw.maxRequests-sw.currCounter)) / float64(sw.prevCounter)
+		if neededFraction < 0 {
+			neededFraction = 0
+		}
+		retryAfter = time.Duration(neededFraction*float64(sw.windowSize)) - elapsedInWindow
+		if retryAfter < 0 {
+			retryAfter = 0
+		}
+	} else {
+		// All excess comes from the current window; must wait for the window to rotate
+		retryAfter = sw.windowSize - elapsedInWindow
+	}
+
 	return models.RateLimitResult{
 		Allowed:    false,
 		Limit:      sw.maxRequests,
