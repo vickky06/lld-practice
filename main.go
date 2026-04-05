@@ -48,6 +48,7 @@ func main() {
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintln(w, "OK")
 	})
+	mux.HandleFunc("PUT /admin/clients/{clientID}/strategy", middleware.UpdateStrategy(clientStore))
 
 	// Wrap mux with rate-limit middleware
 	handler := middleware.RateLimit(clientStore)(mux)

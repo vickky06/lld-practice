@@ -33,3 +33,15 @@ func (cs *ClientStore) GetLimiter(clientID string) (rls.RateLimiter, bool) {
 	rl, ok := cs.limiters[clientID]
 	return rl, ok
 }
+
+func (cs *ClientStore) UpdateLimiter(cfg models.ClientConfig) error {
+	rl, err := rls.NewRateLimiter(cfg)
+	if err != nil {
+		return fmt.Errorf("client %s: %w", cfg.ClientID, err)
+	}
+
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	cs.limiters[cfg.ClientID] = rl
+	return nil
+}
