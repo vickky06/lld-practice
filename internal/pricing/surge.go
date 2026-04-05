@@ -3,7 +3,7 @@ package pricing
 import "fmt"
 
 type SurgePricing struct {
-	Base       FlatPricing
+	Base       Strategy
 	Multiplier float64
 }
 

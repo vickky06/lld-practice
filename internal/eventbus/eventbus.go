@@ -2,20 +2,13 @@ package eventbus
 
 import (
 	"fmt"
-	"ridesharingapp/internal/trip"
+	"ridesharingapp/internal/models"
 	"sync"
 	"time"
 )
 
-type TripEvent struct {
-	TripID string
-	From   trip.TripState
-	To     trip.TripState
-	Time   time.Time
-}
-
 type TripObserver interface {
-	OnTripEvent(event TripEvent)
+	OnTripEvent(event models.TripEvent)
 }
 
 type TripEventBus struct {
@@ -29,7 +22,7 @@ func (bus *TripEventBus) Subscribe(o TripObserver) {
 	bus.observers = append(bus.observers, o)
 }
 
-func (bus *TripEventBus) Publish(event TripEvent) {
+func (bus *TripEventBus) Publish(event models.TripEvent) {
 	bus.mu.RLock()
 	defer bus.mu.RUnlock()
 	for _, o := range bus.observers {
@@ -40,6 +33,6 @@ func (bus *TripEventBus) Publish(event TripEvent) {
 // LoggingObserver prints state transitions to stdout.
 type LoggingObserver struct{}
 
-func (l *LoggingObserver) OnTripEvent(e TripEvent) {
+func (l *LoggingObserver) OnTripEvent(e models.TripEvent) {
 	fmt.Printf("[EVENT] Trip %s: %s → %s at %s\n", e.TripID, e.From, e.To, e.Time.Format(time.Kitchen))
 }

@@ -10,7 +10,7 @@ type FactoryConfig struct {
 }
 
 func NewStrategy(pricingType string, cfg FactoryConfig) (Strategy, error) {
-	base := FlatPricing{
+	base := &FlatPricing{
 		BaseFare: cfg.BaseFare,
 		PerKm:    cfg.PerKm,
 		PerMin:   cfg.PerMin,
@@ -18,7 +18,7 @@ func NewStrategy(pricingType string, cfg FactoryConfig) (Strategy, error) {
 
 	switch pricingType {
 	case Flat:
-		return &base, nil
+		return base, nil
 	case Surge:
 		return &SurgePricing{
 			Base:       base,

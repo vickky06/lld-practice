@@ -3,11 +3,13 @@ package orchestrator
 import (
 	"fmt"
 	"ridesharingapp/internal/eventbus"
+	"ridesharingapp/internal/models"
 	"ridesharingapp/internal/pricing"
 	"ridesharingapp/internal/statemachine"
 	"ridesharingapp/internal/trip"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 type RideRequest struct {
@@ -28,10 +30,9 @@ type TripService struct {
 }
 
 func NewTripService(pricingCfg pricing.FactoryConfig) *TripService {
-	bus := &eventbus.TripEventBus{}
 	return &TripService{
-		sm:         statemachine.NewStateMachine(bus),
-		bus:        bus,
+		sm:         statemachine.NewStateMachine(),
+		bus:        &eventbus.TripEventBus{},
 		pricingCfg: pricingCfg,
 		trips:      make(map[string]*trip.Trip),
 	}
@@ -53,8 +54,11 @@ func (s *TripService) RequestRide(req RideRequest) (*trip.Trip, error) {
 	id := s.idCounter.Add(1)
 	t := &trip.Trip{
 		ID:              fmt.Sprintf("TRIP-%03d", id),
-		State:           trip.Requested,
+		State:           models.Requested,
 		PricingStrategy: strategy,
+		RiderID:         req.RiderID,
+		PickupLocation:  req.PickupLocation,
+		DropLocation:    req.DropLocation,
 	}
 
 	s.mu.Lock()
@@ -75,12 +79,25 @@ func (s *TripService) AssignDriver(tripID, driverID string) error {
 	return nil
 }
 
-func (s *TripService) Transition(tripID string, to trip.TripState) error {
+func (s *TripService) Transition(tripID string, to models.TripState) error {
 	t, err := s.getTrip(tripID)
 	if err != nil {
 		return err
 	}
-	return s.sm.Apply(t, to)
+
+	from := t.State
+	if err := s.sm.Apply(t, to); err != nil {
+		return err
+	}
+
+	s.bus.Publish(models.TripEvent{
+		TripID: t.ID,
+		From:   from,
+		To:     to,
+		Time:   time.Now(),
+	})
+
+	return nil
 }
 
 func (s *TripService) CalculateFare(tripID string, distanceKm, durationMin float64) (float64, error) {

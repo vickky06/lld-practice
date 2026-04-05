@@ -1,25 +1,19 @@
 package trip
 
 import (
+	"ridesharingapp/internal/models"
 	"ridesharingapp/internal/pricing"
 	"sync"
 )
 
-type TripState string
-
-const (
-	Requested  TripState = "REQUESTED"
-	Accepted   TripState = "ACCEPTED"
-	InProgress TripState = "IN_PROGRESS"
-	Completed  TripState = "COMPLETED"
-	Cancelled  TripState = "CANCELLED"
-)
-
 type Trip struct {
 	ID              string
-	State           TripState
+	State           models.TripState
 	PricingStrategy pricing.Strategy
 	DriverID        string
+	RiderID         string
+	PickupLocation  string
+	DropLocation    string
 	mu              sync.Mutex
 }
 

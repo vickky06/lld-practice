@@ -2,27 +2,20 @@ package statemachine
 
 import (
 	"fmt"
-	"ridesharingapp/internal/eventbus"
+	"ridesharingapp/internal/models"
 	"ridesharingapp/internal/trip"
-	"time"
 )
 
-type EventPublisher interface {
-	Publish(event eventbus.TripEvent)
-}
-
 type StateMachine struct {
-	transitions map[trip.TripState][]Transition
-	publisher   EventPublisher
+	transitions map[models.TripState][]Transition
 }
 
-func NewStateMachine(publisher EventPublisher) *StateMachine {
+func NewStateMachine() *StateMachine {
 	return &StateMachine{
-		publisher: publisher,
-		transitions: map[trip.TripState][]Transition{
-			trip.Requested: {
+		transitions: map[models.TripState][]Transition{
+			models.Requested: {
 				{
-					To: trip.Accepted,
+					To: models.Accepted,
 					Guard: func(t *trip.Trip) error {
 						if t.DriverID == "" {
 							return fmt.Errorf("no driver assigned")
@@ -35,7 +28,7 @@ func NewStateMachine(publisher EventPublisher) *StateMachine {
 					},
 				},
 				{
-					To: trip.Cancelled,
+					To: models.Cancelled,
 					Guard: func(t *trip.Trip) error {
 						// can always cancel from requested
 						return nil
@@ -46,16 +39,16 @@ func NewStateMachine(publisher EventPublisher) *StateMachine {
 					},
 				},
 			},
-			trip.Accepted: {
+			models.Accepted: {
 				{
-					To: trip.InProgress,
+					To: models.InProgress,
 					Action: func(t *trip.Trip) error {
 						// start billing, begin GPS tracking
 						return nil
 					},
 				},
 				{
-					To: trip.Cancelled,
+					To: models.Cancelled,
 					Guard: func(t *trip.Trip) error {
 						// maybe charge cancellation fee after threshold
 						return nil
@@ -66,12 +59,12 @@ func NewStateMachine(publisher EventPublisher) *StateMachine {
 					},
 				},
 			},
-			trip.InProgress: {
-				{To: trip.Completed, Action: func(t *trip.Trip) error {
+			models.InProgress: {
+				{To: models.Completed, Action: func(t *trip.Trip) error {
 					// stop billing, calculate fare, trigger payment
 					return nil
 				}},
-				{To: trip.Cancelled, Action: func(t *trip.Trip) error {
+				{To: models.Cancelled, Action: func(t *trip.Trip) error {
 					// emergency cancel — partial fare
 					return nil
 				}},
@@ -81,7 +74,7 @@ func NewStateMachine(publisher EventPublisher) *StateMachine {
 	}
 }
 
-func (sm *StateMachine) Apply(t *trip.Trip, to trip.TripState) error {
+func (sm *StateMachine) Apply(t *trip.Trip, to models.TripState) error {
 	t.Lock()
 	defer t.Unlock()
 
@@ -102,15 +95,6 @@ func (sm *StateMachine) Apply(t *trip.Trip, to trip.TripState) error {
 					t.State = from // rollback on failure
 					return fmt.Errorf("action failed, rolled back: %w", err)
 				}
-			}
-
-			if sm.publisher != nil {
-				sm.publisher.Publish(eventbus.TripEvent{
-					TripID: t.ID,
-					From:   from,
-					To:     to,
-					Time:   time.Now(),
-				})
 			}
 
 			return nil
