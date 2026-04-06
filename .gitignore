@@ -15,3 +15,5 @@ lru-cache
 .vscode/
 
 .claude*
+
+/lru_cache
