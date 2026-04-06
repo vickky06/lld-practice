@@ -1,0 +1,17 @@
+# Binaries
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+lru-cache
+
+# Test
+*.test
+*.out
+
+# IDE
+.idea/
+.vscode/
+
+.claude*
